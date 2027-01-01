@@ -6688,17 +6688,18 @@ record_state = "available"
 [[device]]
 name = "sirius"
 repository = "57UU/UniXNU-sirius"
+record_layout = "summary"
 title = "Xiaomi Mi 8 SE (sirius)"
 title_zh = "小米 8 SE（sirius）"
 format = 2
 legacy_page = "preserve"
 soc = "SDM710"
-summary = "Platform and panel console; AppleARMCPU matching panic, eMMC pending"
+summary = "XNU boots to SpringBoard with 16 KiB CPU pages, persistent eMMC Data, touch and Adreno 616 NativeMetal ABI 2."
 repository_id = 1431400696
-revision = "f269452c36eceb7f91446fccc4c3bed175aaa98e"
+revision = "15300949db418c6512724b5c5e06ed7395011dfc"
 board = "sirius"
 os_profile = "ipados-17.7.11-21H461"
-components = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
+components = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "GopFramebuffer", "AppleKeyStoreState", "ShengHidInput", "Adreno6xx"]
 record_state = "available"
 
 [[device]]

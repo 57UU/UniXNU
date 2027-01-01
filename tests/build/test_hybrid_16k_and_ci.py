@@ -150,6 +150,32 @@ class Hybrid16KAndCoreTests(unittest.TestCase):
         self.assertIn('Collect evidence using the next action.', rendered_en)
         self.assertIn('按下一步操作收集证据。', rendered_zh)
 
+    def test_device_summary_keeps_anchors_and_deduplicates_logs(self):
+        sync = _load_script('device_catalog', 'scripts/sync-devices.py')
+        tools = sync.record_tools()
+        entry = {'repository': 'owner/demo', 'revision': 'a' * 40}
+        log = {'reference': 'docs/evidence/boot 1.log'}
+        record = {
+            'device': {'summary': 'Device <demo>', 'summary_zh': '设备简介'},
+            'area': [
+                {'id': 'cpu', 'status': 'device-verified', 'components': ['ArmCpu'],
+                 'evidence': [log, {'reference': 'board.toml'}]},
+                {'id': 'boot-chain', 'status': 'device-verified', 'components': [], 'evidence': [log]},
+                {'id': 'audio', 'status': 'planned', 'components': []},
+            ],
+        }
+        en = sync.render_summary(tools, record, entry, False)
+        zh = sync.render_summary(tools, record, entry, True)
+        self.assertIn('Device &lt;demo&gt;', en)
+        self.assertIn('设备简介', zh)
+        self.assertIn('引导链', zh)
+        for rendered in (en, zh):
+            for area in record['area']:
+                self.assertIn(f'id="{area["id"]}"', rendered)
+            self.assertEqual(rendered.count('docs/evidence/boot%201.log'), 1)
+            self.assertNotIn('board.toml', rendered)
+            self.assertIn(f'/blob/{entry["revision"]}/porting.toml', rendered)
+
     def test_components_catalog_and_readmes(self):
         catalog = tomllib.loads((ROOT / 'components.toml').read_text())
         by_id = {c['id']: c for c in catalog['component']}

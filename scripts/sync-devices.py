@@ -13,7 +13,7 @@ import sys
 import time
 import tomllib
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -291,6 +291,36 @@ def synchronize(github):
     return registry
 
 
+def render_summary(tools, record, entry, zh):
+    """Keep the subsystem anchors and link to the complete, versioned record."""
+    device = record['device']
+    summary = device.get('summary_zh') if zh else None
+    if not tools.text(summary):
+        summary = device['summary']
+    url = f'https://github.com/{entry["repository"]}/blob/{entry["revision"]}'
+    source = '已发布的完整移植记录' if zh else 'Full published porting record'
+    columns = '子系统 | 状态 | 所选组件' if zh else 'Subsystem | Status | Selected components'
+    lines = ['<div v-pre>', '', tools.markdown_text(summary), '',
+             f'[{source}]({url}/porting.toml)', '', f'| {columns} |', '| --- | --- | --- |']
+    titles = {**tools.AREAS, 'boot-chain': ('Boot chain', '引导链')}
+    logs = set()
+    for area in record['area']:
+        key = area['id']
+        title = titles.get(key, (key, key))[int(zh)]
+        components = ', '.join(f'`{item}`' for item in area['components']) or '—'
+        lines.append(f'| <span id="{key}"></span>{title} | `{area["status"]}` | {components} |')
+        for evidence in area.get('evidence', []):
+            ref = evidence['reference']
+            if ref.startswith('docs/evidence/') and ref.endswith('.log'):
+                logs.add(ref)
+    if logs:
+        lines += ['', '## 验证日志' if zh else '## Verification logs', '']
+        for ref in sorted(logs):
+            name = tools.markdown_text(Path(ref).name).replace('\n', ' ')
+            lines.append(f'- [{name}]({url}/{quote(ref)})')
+    return '\n'.join(lines + ['', '</div>'])
+
+
 def render_site(registry, local=None):
     tools = record_tools()
     local = local or {}
@@ -326,7 +356,9 @@ def render_site(registry, local=None):
                 raise ValueError(f'{name}: pin a full source commit')
             title = tools.markdown_text(entry['title_zh' if zh else 'title'])
             body = f'# {title}\n\n[{repo}](https://github.com/{repo})\n\n'
-            if record:
+            if record and entry.get('record_layout') == 'summary':
+                body += render_summary(tools, record, entry, zh)
+            elif record:
                 body += tools.render(record, repo, revision, zh)
             else:
                 body += ('在设备仓库补齐并校验 [porting.toml](/zh/porting/records)，随后生成各部分的适配记录。'

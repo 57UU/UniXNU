@@ -133,6 +133,16 @@ class BoardReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(Error, 'RamBlock'):
             payload.check_data_input(self.ctx, None)
 
+    def test_software_display_fallback_leaves_profile_unchanged(self):
+        board = {'payload': {'text_fixups': ['profile'], 'software_display_fixups': ['software']}}
+        sw = payload.display_config(board, owner_graphics=False)
+        self.assertEqual(sw['payload']['text_fixups'], ['profile', 'software'])
+        self.assertIs(payload.display_config(board, owner_graphics=True), board)
+        self.assertEqual(board['payload']['text_fixups'], ['profile'])
+        board['payload']['software_display_fixups'] = 'bad'
+        with self.assertRaises(Error):
+            payload.display_config(board, owner_graphics=False)
+
     def test_original_trust_modules_are_ordered_and_pinned(self):
         names = ['StaticTrustCache', 'Cryptex1,SystemTrustCache']
         members = {name: name.encode() for name in names}

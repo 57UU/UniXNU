@@ -109,6 +109,17 @@ def ipsw_trust_bundle(ctx, components, pins):
     return target
 
 
+def display_config(board, *, owner_graphics):
+    """Keep a board's software-only display workarounds out of accelerated builds."""
+    spec = board.get('payload', {})
+    fallback = spec.get('software_display_fixups', [])
+    if owner_graphics or not fallback:
+        return board
+    if not isinstance(fallback, list) or not all(isinstance(item, str) for item in fallback):
+        raise Error('software_display_fixups must be a list of strings')
+    return {**board, 'payload': {**spec, 'text_fixups': [*spec.get('text_fixups', []), *fallback]}}
+
+
 def check_native_root(kernel, arguments, vmm_present=False, pmgr_symbol=None):
     """Refuse the known bare-metal AMFI panic before the volume is written.
 
@@ -271,8 +282,9 @@ def build(ctx, kernel=None):
     if ctx.schema_version == 2:
         from .devicetree import compile_hardware, generate
         dtb = compile_hardware(ctx)
+        display = display_config(ctx.board, owner_graphics=bool(owner_trust and addon))
         (payloads / 'kernel.macho.adt').write_bytes(generate(
-            dtb, ctx.board, unique_chip_id=seed, data=bool(data), trust=bool(trust), addon=bool(addon),
+            dtb, display, unique_chip_id=seed, data=bool(data), trust=bool(trust), addon=bool(addon),
             root_policies=bool(policies), tree=ctx.tree, device=ctx.device))
     else:
         command = ['python3', ctx.tree / adt['tool'], '--output', payloads / 'kernel.macho.adt', '--dram-size', str(spec['dram_size'])]

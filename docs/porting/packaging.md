@@ -5,6 +5,9 @@
 device from a clean checkout in one command. Every device repository holds the
 same script text. A board changes `board.toml`, never the script.
 
+For a Format 2 device with a board-owned finalizer, `[package] packager` names a `device:scripts/*.py` entry. The selected profile must match `[package.defconfig]`. A single-page-size board can set `fixed_page_size = true` in `[package]` to use `[arch] page_size` in the package template and check it against the active kernel configuration. Set `fixed_gpu_backend = "native"` there to require NativeMetal. Check the selection with `scripts/package.sh --dry-run`. Other boards retain their OS defaults.
+
+
 ## Rules
 
 1. **One command.** `scripts/package.sh` runs the fixed steps below and writes

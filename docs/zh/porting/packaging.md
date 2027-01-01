@@ -3,6 +3,9 @@
 **每个设备仓库必须遵守。** 设备仓库带有 `scripts/package.sh`，用一条命令从干净检出产出该设备的启动镜像和 payload。
 所有设备仓库中的脚本文本相同。板级只修改 `board.toml`，不修改脚本。
 
+Format 2 设备如需自行完成镜像组装，可在 `[package]` 中用 `packager` 指定 `device:scripts/*.py`，所选配置须匹配 `[package.defconfig]`。只支持一种 CPU 页大小时，在 `[package]` 设置 `fixed_page_size = true`，打包模板会采用 `[arch] page_size` 并在发布时与内核配置核对。设置 `fixed_gpu_backend = "native"` 可限定使用 NativeMetal。用 `scripts/package.sh --dry-run` 检查选项。未设置这些字段的设备沿用原有默认值。
+
+
 ## 规则
 
 1. **一条命令。** `scripts/package.sh` 按下列固定步骤运行，写出产物和清单。第一个失败的步骤会终止运行并指出步骤名。

@@ -12,6 +12,8 @@
 
 实现通过 PE_current_console 读取固件 framebuffer，并集成所选 MobileFramebuffer ABI。板级接口提供显示策略和 GPU scanout 集成。
 
+Sirius 的板级实现保留 1080 × 2240 的固件 GOP。在 iPadOS 17.7.11 上，显示队列等待生产者完成对 IOSurface 的写入，通过 Adreno 616 的 A2D 将 1170 × 2532 的手机画布缩放到面板，复制完成后才释放读权限。对照 `NEMMC fb copies` 和 `NEMMC GPU frames` 可检查送屏，`GPU render` 记录 Metal 渲染。合成器时钟由定时器提供。
+
 直接显示路径在首次成功查询 GPU fence 时固定该次交换的等待目标。锁忙或查询不可用时，间隔 200 微秒重试。等待达到 250 毫秒时记录慢帧并继续等待。目标完成或交换取消前，屏幕保留上一帧；取消交换会清理重试定时器和等待目标。
 
 ## 集成

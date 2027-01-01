@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import tempfile
 from pathlib import Path
 
@@ -55,7 +56,7 @@ def check_args(arguments):
 
 
 def check_data_input(ctx, data):
-    """An owner-Data kernel needs a seed even when it resumes a persistent overlay."""
+    """Seed-backed overlays need their seed. A native block volume is self-contained."""
     if data:
         return
     from .config import parse_config
@@ -65,8 +66,47 @@ def check_data_input(ctx, data):
         if selected.is_file():
             config = parse_config(selected.read_text())
     if config.get('XNU_OWNER_DATA_MOUNT'):
+        board = getattr(ctx, 'board', {})
+        if board.get('payload', {}).get('data_provider') == 'block':
+            if config.get('XNU_NATIVE_RAM_BLOCK') or not board.get('userdata', {}).get('windows'):
+                raise Error('block Data requires userdata windows and a kernel without RamBlock')
+            if not config.get('XNU_OWNER_DATA_VOLUME_UUID'):
+                raise Error('block Data requires CONFIG_XNU_OWNER_DATA_VOLUME_UUID')
+            return
         raise Error('CONFIG_XNU_OWNER_DATA_MOUNT requires --data-ramdisk FILE (or [build] data_ramdisk); '
                     'persistent Data still needs its original seed to publish the volume')
+
+
+def ipsw_trust_bundle(ctx, components, pins):
+    """Pack unchanged, manifest-verified IM4P modules in the board's declared order."""
+    from . import ipsw
+    if (not pins or not isinstance(components, list) or not 1 <= len(components) <= 16
+            or not all(isinstance(name, str) and name.endswith('TrustCache') for name in components)):
+        raise Error('trust_cache_components requires TrustCache names and a trust_cache_sha256 pin')
+    source = ipsw.Ipsw(ctx)
+    modules = []
+    try:
+        for name in components:
+            if source.info(name)[1] > 16 * 1024 * 1024:
+                raise Error(f'{name} exceeds trust cache bounds')
+            original = source.read(name)
+            if source.identity['Manifest'][name].get('Digest') != hashlib.sha384(original).digest():
+                raise Error(f'{name} differs from the IPSW manifest')
+            modules.append(ipsw.im4p_payload(original))
+    finally:
+        source.zip.close()
+        source.stream.close()
+    offsets = [4 * (len(modules) + 1)]
+    for module in modules[:-1]:
+        offsets.append(offsets[-1] + len(module))
+    bundle = struct.pack(f'<{len(offsets) + 1}I', len(offsets), *offsets) + b''.join(modules)
+    if hashlib.sha256(bundle).hexdigest() not in pins:
+        raise Error('original IPSW trust bundle differs from trust_cache_sha256')
+    out = paths(ctx)[0]
+    out.mkdir(parents=True, exist_ok=True)
+    target = out / 'original-trust.bundle'
+    target.write_bytes(bundle)
+    return target
 
 
 def check_native_root(kernel, arguments, vmm_present=False, pmgr_symbol=None):
@@ -157,6 +197,8 @@ def build(ctx, kernel=None):
     )
     owner_trust = getattr(args, 'owner_trust_cache', None)
     trust = expand(owner_trust or args.trust_cache) if (owner_trust or getattr(args, 'trust_cache', None)) else None
+    if not trust and 'trust_cache_components' in spec:
+        trust = ipsw_trust_bundle(ctx, spec['trust_cache_components'], spec.get('trust_cache_sha256'))
     if trust:
         allowed = spec.get('trust_cache_sha256')
         if not trust.is_file():

@@ -4,16 +4,58 @@ Every value comes from the device repository's board.toml ([package] and the sec
 already read), the profiles and the local build inputs. Nothing here names a device.
 """
 import json
+import os
 from pathlib import Path
+import sys
 
 from . import payload
-from .util import Error, git, log, sha256_file
+from .util import Error, expand, git, log, run, sha256_file
 
 MAX_COMMAND_LINE = 1000
 
 
 def outputs(ctx):
-    return {'boot.img': ctx.work / 'boot/boot.img', 'payload.img': payload.paths(ctx)[1], 'kernel.macho': ctx.work / 'kernel/kernel.macho'}
+    kernel = getattr(ctx.args, 'kernel', None)
+    return {'boot.img': ctx.work / 'boot/boot.img', 'payload.img': payload.paths(ctx)[1],
+            'kernel.macho': expand(kernel) if kernel else ctx.work / 'kernel/kernel.macho'}
+
+
+def device_packager(ctx):
+    """A format 2 board may supply a finalizer for its own UEFI boot chain."""
+    spec = ctx.board.get('package', {})
+    entry = spec.get('packager')
+    if entry is None:
+        return None
+    if ctx.schema_version != 2 or not isinstance(entry, str) or not entry.startswith('device:scripts/'):
+        raise Error('[package] packager must name a device:scripts/*.py file on a format 2 board')
+    path = (ctx.device / entry.removeprefix('device:')).resolve()
+    if not path.is_relative_to(ctx.device.resolve() / 'scripts') or path.suffix != '.py' or not path.is_file():
+        raise Error(f'missing or invalid device packager: {entry}')
+    profile = ctx.work.parent.name
+    if spec.get('defconfig', {}).get(profile) != ctx.config_name:
+        raise Error(f'the device packager has no [package.defconfig] entry for {profile}')
+    return path
+
+
+def pack_device(ctx, script, edk2):
+    """A failed or partially updated volume cannot be used by a later bootimg."""
+    payload.require_complete(ctx)
+    payload.begin_build(ctx)
+    files = outputs(ctx)
+    files['boot.img'].unlink(missing_ok=True)
+    env = dict(os.environ, UNIXNU_EDK2=str(edk2), JOBS=str(ctx.jobs), TARGET=ctx.args.target)
+    clang = ctx.option('clang_bin', 'CLANG_BIN')
+    if clang:
+        env['CLANG_BIN'] = str(clang) + '/'
+    run([sys.executable, script, '--work', ctx.work], cwd=ctx.device, env=env,
+        log_file=ctx.logs / 'device-packager.log')
+    if any(not path.is_file() or not path.stat().st_size for path in files.values()):
+        raise Error('device packager left missing or empty outputs')
+    report = json.loads(payload.paths(ctx)[2].read_text())
+    if (report.get('payload_sha256') != sha256_file(files['payload.img']) or
+            report.get('kernel_sha256') != sha256_file(files['kernel.macho'])):
+        raise Error('device packager outputs differ from payload.json')
+    payload.finish_build(ctx)
 
 
 def command_line(ctx):

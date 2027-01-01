@@ -319,6 +319,9 @@ def cmd_release(ctx):
     """deps, patches, build, pack, verify: the fixed steps of the device packaging script (docs/porting/packaging.md)."""
     ctx.refuse_example()
     args = ctx.args
+    if not args.check:
+        (ctx.work / 'package.manifest.json').unlink(missing_ok=True)
+    packager = pipeline.device_packager(ctx)
     log('step deps')
     if args.no_deps:
         log('deps skipped (--no-deps)')
@@ -343,15 +346,27 @@ def cmd_release(ctx):
         return
     log('step build')
     args.steps = list(STEPS)
+    if packager:
+        args.steps.remove('firmware')
+        if args.kernel:
+            args.steps.remove('kernel')
+            ctx.need_config()
     cmd_build(ctx)
     log('step pack')
-    args.fd = args.ramdisk = args.output = None
-    args.dtb = None
-    cmd_bootimg(ctx)
+    if packager:
+        pipeline.pack_device(ctx, packager, package.edk2_dir(ctx, modules))
+    else:
+        args.fd = args.ramdisk = args.output = None
+        args.dtb = None
+        cmd_bootimg(ctx)
     log('step verify')
     files = pipeline.outputs(ctx)
     manifest = pipeline.write_manifest(ctx, modules, order, files)
-    pipeline.verify(ctx, files, manifest)
+    try:
+        pipeline.verify(ctx, files, manifest)
+    except Exception:
+        manifest.unlink(missing_ok=True)
+        raise
     log(f'manifest {manifest}')
 
 

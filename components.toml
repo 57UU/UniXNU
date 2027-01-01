@@ -77,6 +77,25 @@ build = []
 outputs = []
 
 [[component]]
+id = "Adreno6xx"
+kind = "driver"
+function = "A6xx GPU address spaces, PM4 submission and IOKit clients"
+scope = "gpu"
+repository = "https://github.com/RigoLigoRLC/unixnu-adreno6xx.git"
+revision = "fa0622067e875828abcc1a4c43e7d1ff62227b31"
+path = "drivers/Adreno6xx"
+hardware = ["Adreno A6xx"]
+os_abi = ["ipados-17.7.11-21H461"]
+board_dependencies = ["firmware", "GPU power", "GPU SMMU streams", "IOAcceleratorES ABI"]
+verified_devices = []
+dependencies = ["AdrenoPM4", "AdrenoFirmware", "ArmSmmu4K"]
+source_files = ["NativeAdrenoGpuContext.cpp", "NativeAdrenoRing.cpp", "NativeAdrenoPublish.cpp"]
+runtime_identifiers = ["NativeAdreno", "org.blu-sharky.NativeAdreno"]
+build_stage = "embedded"
+build = []
+outputs = []
+
+[[component]]
 id = "Adreno740"
 repository_id = 1426848889
 kind = "driver"

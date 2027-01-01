@@ -2,6 +2,8 @@
 import hashlib
 import io
 import json
+import os
+import subprocess
 from pathlib import Path
 import struct
 import sys
@@ -40,6 +42,43 @@ class BoardReleaseTests(unittest.TestCase):
         self.report.write_text(json.dumps(dict(
             kernel_sha256=sha256_file(self.files['kernel.macho']),
             payload_sha256=sha256_file(self.files['payload.img']), kernel_args='ok=1')))
+
+    def test_fixed_device_profile_is_checked_before_invalidating_a_release(self):
+        manifest = self.work / 'package.manifest.json'
+        manifest.write_text('previous')
+        self.spec.update(fixed_page_size=True, fixed_gpu_backend='native')
+        self.ctx.board['arch'] = {'page_size': 16384}
+        self.ctx.config['XNU_ARM64_16K_PAGES'] = 0
+        with self.assertRaisesRegex(Error, 'CPU page size'):
+            cli.cmd_release(self.ctx)
+        self.ctx.config['XNU_ARM64_16K_PAGES'] = 1
+        with patch.dict(os.environ, UNIXNU_GPU_BACKEND='m2v'):
+            with self.assertRaisesRegex(Error, 'GPU backend'):
+                cli.cmd_release(self.ctx)
+            self.ctx.args.gpu_backend = 'native'
+            self.assertEqual(pipeline.device_packager(self.ctx), self.script)
+        self.assertEqual(manifest.read_text(), 'previous')
+
+    def test_template_selects_board_granule_only_when_required(self):
+        root = Path(__file__).resolve().parents[2]
+        script = self.device / 'scripts/package.sh'
+        script.write_bytes((root / 'templates/package.sh').read_bytes())
+        profile = self.device / 'board.toml'
+        base = '[board]\nos_profile="ipados-17.7.11-21H461"\n[arch]\npage_size=16384\n[package]\n'
+        def run(*args):
+            return subprocess.run(['bash', script, '--unixnu', root, '--dry-run', *args],
+                                  env={**os.environ, 'UNIXNU_GPU_BACKEND': 'native'},
+                                  text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        profile.write_text(base)
+        self.assertIn('4k (4096 bytes)', run().stdout)
+        self.assertNotEqual(run('--page-size=16k').returncode, 0)
+        profile.write_text(base + 'fixed_page_size=true\nfixed_gpu_backend="native"\n')
+        for opts in ([], ['--page-size=16k'], ['--os', '17', '--page-size', '16384']):
+            result = run(*opts)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('16k (16384 bytes)', result.stdout)
+        self.assertIn('requires --page-size 16k', run('--page-size', '4096').stderr)
+        self.assertIn('requires --gpu-backend native', run('--gpu-backend=m2v').stderr)
 
     def test_device_local_and_pinned_to_profile(self):
         self.assertEqual(pipeline.device_packager(self.ctx), self.script)

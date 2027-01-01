@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 
 from . import payload
+from .config import active_page_size
 from .util import Error, expand, git, log, run, sha256_file
 
 MAX_COMMAND_LINE = 1000
@@ -34,6 +35,15 @@ def device_packager(ctx):
     profile = ctx.work.parent.name
     if spec.get('defconfig', {}).get(profile) != ctx.config_name:
         raise Error(f'the device packager has no [package.defconfig] entry for {profile}')
+    if spec.get('fixed_page_size') is True:
+        expected = ctx.board.get('arch', {}).get('page_size')
+        if expected not in (4096, 16384) or active_page_size(ctx) != expected:
+            raise Error('selected CPU page size disagrees with the device [arch] page_size')
+    fixed = spec.get('fixed_gpu_backend')
+    if fixed is not None:
+        backend = getattr(ctx.args, 'gpu_backend', None) or os.environ.get('UNIXNU_GPU_BACKEND') or fixed
+        if fixed not in ('native', 'm2v') or backend != fixed:
+            raise Error(f'the device requires GPU backend {fixed}')
     return path
 
 

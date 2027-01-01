@@ -319,9 +319,9 @@ def cmd_release(ctx):
     """deps, patches, build, pack, verify: the fixed steps of the device packaging script (docs/porting/packaging.md)."""
     ctx.refuse_example()
     args = ctx.args
+    packager = pipeline.device_packager(ctx)
     if not args.check:
         (ctx.work / 'package.manifest.json').unlink(missing_ok=True)
-    packager = pipeline.device_packager(ctx)
     log('step deps')
     if args.no_deps:
         log('deps skipped (--no-deps)')

@@ -13,11 +13,12 @@ Options:
   --os <macos|macos-27|27|26|17|PROFILE>
                           Target OS profile (default: board.toml [board] os_profile).
                           "macos" aliases "macos-27".
-  --page-size <16k|4k>    CPU page size (default: 16k for macos/27, 4k for 26/17).
+  --page-size <16k|4k>    CPU page size (board policy, otherwise 16k on macos/27 or 4k on 26/17).
                           GPU SMMU always uses 4 KiB pages (16K/4K hybrid on 16k).
   --gpu-backend <native|m2v>
                           Metal GPU backend (default: native [NativeMetal];
                           m2v selects the deprecated AdrenoMetal fallback).
+                          Devices can restrict the page size and GPU backend.
   --unixnu <path>         Path to UniXNU checkout (overrides UNIXNU_ROOT and board.toml).
   --uefi <path>           Path to the board UEFI checkout (forwarded to unixnu).
   --init-data             Create a new installation Data seed if none exists (forwarded).
@@ -129,12 +130,16 @@ unixnu = pkg.get('unixnu', '')
 print(os_profile)
 print(page_size)
 print(unixnu)
+print(int(pkg.get('fixed_page_size') is True))
+print(pkg.get('fixed_gpu_backend', ''))
 PY
 )
 
 BOARD_OS_PROFILE=$(printf '%s\n' "$BOARD_INFO" | sed -n '1p')
 BOARD_PAGE_BYTES=$(printf '%s\n' "$BOARD_INFO" | sed -n '2p')
 BOARD_UNIXNU=$(printf '%s\n' "$BOARD_INFO" | sed -n '3p')
+FIXED_PAGE=$(printf '%s\n' "$BOARD_INFO" | sed -n '4p')
+FIXED_GPU=$(printf '%s\n' "$BOARD_INFO" | sed -n '5p')
 
 if [ "$BOARD_PAGE_BYTES" = "4096" ]; then
   BOARD_PAGE_SIZE="4k"
@@ -176,6 +181,12 @@ case "$OS_EFFECTIVE" in
     ;;
 esac
 
+# A single-granule device can opt in to its own [arch] page size.
+# Leave the legacy OS defaults alone for boards with multiple profiles.
+if [ "$FIXED_PAGE" = 1 ]; then
+  DEFAULT_PAGE_SIZE="$BOARD_PAGE_SIZE"
+fi
+
 case "${PAGE_SIZE_RAW:-$DEFAULT_PAGE_SIZE}" in
   16k|16K|16384)
     PAGE_SIZE_LABEL="16k"
@@ -199,7 +210,17 @@ case "$GPU_BACKEND" in
     ;;
 esac
 
-if [ "$OS_ARG" = "17" ] || [ "$OS_ARG" = "26" ]; then
+if [ -n "$FIXED_GPU" ] && [ "$GPU_BACKEND" != "$FIXED_GPU" ]; then
+  echo "error: this device requires --gpu-backend $FIXED_GPU" >&2
+  exit 2
+fi
+
+if [ "$FIXED_PAGE" = 1 ]; then
+  if [ "$PAGE_SIZE_BYTES" != "$BOARD_PAGE_BYTES" ]; then
+    echo "error: this device requires --page-size $BOARD_PAGE_SIZE" >&2
+    exit 2
+  fi
+elif [ "$OS_ARG" = "17" ] || [ "$OS_ARG" = "26" ]; then
   if [ "$PAGE_SIZE_LABEL" = "16k" ]; then
     echo "error: --page-size 16k is only supported for macOS 27 and iPadOS 27 (got --os ${OS_ARG})" >&2
     exit 2

@@ -455,8 +455,16 @@ def generate(dtb, config, *, unique_chip_id=None, data=False, trust=False, addon
             reserved += struct.pack('<QQ', base, size)
         if reserved:
             chosen.append(('darwinboot-memory-outside-kept', reserved))
-    if options.get('root_match_volume_uuid'):
-        volume = str(uuid.UUID(options['root_match_volume_uuid'])).upper()
+    root_uuid = options.get('root_match_volume_uuid')
+    if options.get('root_match_from_profile'):
+        measured = config.get('root', {}).get('os_volume_uuid')
+        if root_uuid and root_uuid != measured:
+            raise Error('root_match_volume_uuid differs from the selected OS volume')
+        root_uuid = measured
+        if not root_uuid:
+            raise Error('root_match_from_profile requires a measured [root] os_volume_uuid')
+    if root_uuid:
+        volume = str(uuid.UUID(root_uuid)).upper()
         chosen.append(('root-matching', ('<dict><key>IOProviderClass</key><string>IOMedia</string>'
                        '<key>IOPropertyMatch</key><dict><key>UUID</key><string>' + volume + '</string></dict></dict>\0').encode()))
     if data and not options.get('persistent_data'):

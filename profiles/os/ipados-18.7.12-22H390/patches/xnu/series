@@ -1,0 +1,3 @@
+arch:../../../patches/xnu-11417/zzz-boot-progress.patch
+arch:../../../patches/xnu-11417/prelink-security-init.patch
+arch:../../../patches/xnu-11417/prelink-sparse-index.patch

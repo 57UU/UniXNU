@@ -14,6 +14,8 @@ The implementation reads the firmware framebuffer through `PE_current_console` a
 
 The Sirius board fork keeps the 1080 × 2240 firmware GOP. On iPadOS 17.7.11 it accepts a 1170 × 2532 phone canvas, waits for the producing IOSurface and uses Adreno 616 A2D for scaling. The display queue holds its read until the copy completes. Compare `NEMMC fb copies` and `NEMMC GPU frames` for presentation and `GPU render` for Metal work. The compositor tick comes from a timer.
 
+On Sirius with 22H390, the framebuffer handles OLED brightness through DSI0 and accepts IOMFB and USB requests. It omits `backlight-control` because CoreBrightness needs an `AppleARMBacklight` service to receive the libEDR notifications that this property enables.
+
 On SM8550 (`sheng`), direct display (`dpu-scanout=2`) drives DPU 9.0 hardware pipes directly with:
 
 - **Multi-layer composition and SmartDMA**: Offloads multiple `IOSurface` layers to hardware SSPP/SmartDMA planes.

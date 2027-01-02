@@ -1,0 +1,122 @@
+[os]
+name = "ipados-18.7.12-22H390"
+arch = "arm64"
+darwin = "24.6.0"
+ios_version = "18.0"
+xnu_version = "11417.140.69"
+xnu_revision = "43a90889846e00bfb5cf1d255cdc0a701a1e05a4"
+driverkit_tag = "xnu-10063.121.3"
+trustcache_tag = "xnu-8796.101.5"
+abi = ["Darwin24-arm64-16KiB", "IOGPUFamily-22H390", "IOHIDFamily-22H390", "IOMobileGraphicsFamily-22H390", "IOStorageFamily-22H390"]
+
+# Supply iPad_10.2_18.7.12_22H390_Restore.ipsw via UNIXNU_IPSW.
+[ipsw]
+product = "iPad7,11"
+version = "18.7.12"
+build = "22H390"
+device_class = "j171ap"
+chip_id = 32784
+board_id = 28
+fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+
+[ipsw.sha256]
+"kernelcache.release.ipad7c" = "1cb8e42594018d6e1af3e228506890c0973b9013e6266129f46d1d98bb2de22f"
+"DeviceTree.j171ap.im4p" = "acf9c6110f7c65936f72cc606a858f2f8008ac153d19bb4488e9ef767d1ffa01"
+"094-32804-046.dmg.aea.trustcache" = "2cf26e48ba14f7142b1e4139440d999c7736a6432490909a2aa33edf38df9044"
+"094-33089-046.dmg.aea.trustcache" = "ad5caadacc557a291d3e7b2f6e22e283b988cb4da174cb5e98b36fb7ea8a9ec4"
+"094-32850-046.dmg.trustcache" = "413712e18fcce810dc0888db6ee2b2118dda4e05f84b79185fc042ff13483460"
+"094-32804-046.dmg.aea" = "9518b308b3e5ba5d369051dd138b1472b72f159fd8b4d16a9ee590c6eab4f51c"
+"094-33089-046.dmg.aea" = "5529c02b61769e92dde38b38f4af8ade2a768aacff3487f994696a5d88dfd133"
+"094-32850-046.dmg" = "32787fed1e9502e2a3db66616aad7a8ec2cf63b23004a16930383dc0093220cd"
+
+[kernel.prelink]
+tool = "kits/XnuPrelink/emit_prelink.py"
+kernel = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf"
+kernelcache_sha256 = "6cbf58bc00841c3e76af9c6731a6435a788088b9497c0cd8d675b37fceb0e028"
+slide = "-0x1000000"
+early_security_init = "com.apple.driver.AppleMobileFileIntegrity=0xfffffff005a79dc8"
+roots = [
+  "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+  "com.apple.driver.AppleARMPlatform",
+  "com.apple.driver.AppleARMWatchdogTimer",
+  "com.apple.driver.AppleAudioClockLibs",
+  "com.apple.driver.AppleEffaceableStorage",
+  "com.apple.driver.AppleIISController",
+  "com.apple.driver.AppleM2ScalerCSCDriver",
+  "com.apple.driver.AppleMobileFileIntegrity",
+  "com.apple.driver.ApplePMGR",
+  "com.apple.driver.IODARTFamily",
+  "com.apple.filesystems.apfs",
+  "com.apple.iokit.CoreAnalyticsFamily",
+  "com.apple.iokit.IOAVFamily",
+  "com.apple.iokit.IOAudio2Family",
+  "com.apple.iokit.IOCECFamily",
+  "com.apple.iokit.IOCryptoAcceleratorFamily",
+  "com.apple.iokit.IOGPUFamily",
+  "com.apple.iokit.IOHDCPFamily",
+  "com.apple.iokit.IOMobileGraphicsFamily",
+  "com.apple.iokit.IOReportFamily",
+  "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+  "com.apple.iokit.IOStorageFamily",
+  "com.apple.iokit.IOSurface",
+  "com.apple.kec.Libm",
+  "com.apple.kec.corecrypto",
+  "com.apple.kext.AppleMatch",
+  "com.apple.kext.CoreTrust",
+  "com.apple.security.AppleImage4",
+  "com.apple.security.sandbox",
+  "com.apple.iokit.IOHIDFamily",
+  "com.apple.iokit.IOHIDEventDriver",
+]
+
+[payload]
+trust_cache_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache"]
+trust_cache_sha256 = ["f88df9c3b2fe529b49097a143ca53969a2de188ffbce6f3e6688693bbd740b74"]
+
+[adt.root.string]
+model = "iPad7,11"
+target-type = "J171"
+target-sub-type = "J171AP"
+
+[adt.root.strings]
+compatible = ["J171AP", "iPad7,11", "AppleARM"]
+
+[adt.chosen.string]
+osenvironment = "main"
+crypto-hash-method = "sha2-384"
+
+[adt.chosen.u32]
+board-id = 28
+security-domain = 1
+certificate-production-status = 0
+effective-production-status-ap = 0
+certificate-security-mode = 1
+effective-security-mode-sep = 1
+amfi-only-platform-code = 1
+
+[adt.product.string]
+product-name = "iPad (7th generation)"
+product-description = "iPad (7th generation)"
+artwork-device-idiom = "pad"
+artwork-display-gamut = "sRGB"
+compatible-device-fallback = "iPad7,5"
+
+[adt.product.u32]
+artwork-scale-factor = 2
+device-perf-memory-class = 4
+
+[adt.product.bytes]
+product-id = "4d013e8fae976e61a7b3b69cdb5a015fa7ff04bb"
+
+[userdata]
+windows = [
+  { name = "OS", component = "OS" },
+  { name = "SystemOS", component = "Cryptex1,SystemOS" },
+]
+
+# Populate both UUIDs and raw SHA-256 values together using measure-roots.py --record.
+[root]
+os_volume_uuid = "C14D385C-1CEA-4BB7-A6CB-67A37F310C92"
+os_image_sha256 = "8b8ec97e80acdfb3693c44e871a40c86f10e183817ea1bb1feb99ec72d04e163"
+systemos_volume_uuid = "55F02AD5-9B13-4A7D-A9F0-0E2A4F898E2E"
+systemos_image_sha256 = "36113cba9ca9d169d269ef69cd1f0fde6e7a76e8738ce5ff451fe2c022aaddc8"

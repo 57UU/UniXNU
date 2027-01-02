@@ -235,5 +235,63 @@ class RemoteRanges(unittest.TestCase):
             source.zip.open.assert_not_called()
 
 
+class LinuxAEA(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / 'OS.dmg.aea'
+        self.path.write_bytes(b'AEA1')
+        self.path.with_suffix('.aea.json').write_text(json.dumps(
+            dict(member=self.path.name, sha256=hashlib.sha256(b'AEA1').hexdigest())))
+
+    @patch('unixnu.ipsw.platform.system', return_value='Linux')
+    @patch('unixnu.ipsw.linux_ipsw', return_value='/bin/ipsw')
+    @patch('unixnu.ipsw.subprocess.run')
+    def test_decrypt_and_revalidate(self, run, *_):
+        def decode(argv, **kwargs):
+            self.assertEqual(argv[:-1], ['/bin/ipsw', 'fw', 'aea', str(self.path), '--output'])
+            (Path(argv[-1]) / 'OS.dmg').write_bytes(b'raw')
+            return MagicMock(returncode=0)
+        run.side_effect = decode
+        output = ipsw.decrypt_aea(self.path)
+        self.assertEqual(ipsw.decrypt_aea(self.path).read_bytes(), b'raw')
+        self.assertEqual(run.call_count, 1)
+        output.write_bytes(b'bad')
+        self.assertEqual(ipsw.decrypt_aea(self.path).read_bytes(), b'raw')
+        self.assertEqual(run.call_count, 2)
+        self.path.write_bytes(b'AEA2')
+        with self.assertRaises(Error):
+            ipsw.decrypt_aea(self.path)
+
+    @patch('unixnu.ipsw.platform.system', return_value='Linux')
+    @patch('unixnu.ipsw.linux_ipsw', return_value='/bin/ipsw')
+    @patch('unixnu.ipsw.subprocess.run')
+    def test_failed_decoder(self, run, *_):
+        for rc in (0, 1):
+            run.return_value.returncode = rc
+            with self.assertRaises(Error):
+                ipsw.decrypt_aea(self.path)
+            self.assertFalse(self.path.with_suffix('').exists())
+            self.assertFalse(self.path.with_suffix('').with_suffix('.dmg.json').exists())
+            self.assertFalse(list(self.path.parent.glob('.aea-*')))
+
+    @patch.dict('os.environ', {'UNIXNU_IPSW_BIN': ''})
+    @patch('unixnu.ipsw.shutil.which')
+    def test_path_and_user_install(self, which):
+        which.return_value = '/usr/local/bin/ipsw'
+        self.assertEqual(ipsw.linux_ipsw(), '/usr/local/bin/ipsw')
+        which.assert_called_once_with('ipsw')
+        user_path = str(Path.home() / '.local/bin/ipsw')
+        which.side_effect = [None, user_path]
+        self.assertEqual(ipsw.linux_ipsw(), user_path)
+        which.assert_called_with(user_path)
+
+    @patch.dict('os.environ', {'UNIXNU_IPSW_BIN': '/custom/ipsw'})
+    @patch('unixnu.ipsw.shutil.which', return_value='/custom/ipsw')
+    def test_explicit_binary(self, which):
+        self.assertEqual(ipsw.linux_ipsw(), '/custom/ipsw')
+        which.assert_called_once_with('/custom/ipsw')
+
+
 if __name__ == '__main__':
     unittest.main()
